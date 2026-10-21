@@ -1,0 +1,57 @@
+% Needs: \usepackage{amsmath,tikz,adjustbox}  \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,patterns}
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, line width=0.5pt,
+  io/.style={draw=black!60, fill=gray!8, rounded corners=2pt, align=left, inner sep=3pt},
+  tgt/.style={draw=black!60, fill=green!7, rounded corners=2pt, align=left, inner sep=3pt, font=\fontsize{6.5}{7.5}\selectfont},
+  lab/.style={font=\fontsize{6}{7}\selectfont\itshape, text=black!70, align=center},
+  task/.style={font=\scriptsize\bfseries, anchor=west}]
+  % mini image macro: #1 = x, #2 = y (centre); sign disc + occluder blob
+  \newcommand{\mini}[2]{%
+    \draw[fill=gray!8, draw=black!60] (#1-0.7,#2-0.7) rectangle (#1+0.7,#2+0.7);
+    \fill[red!65!black] (#1-0.12,#2+0.08) circle (0.36); \fill[white] (#1-0.12,#2+0.08) circle (0.17);
+    \fill[green!40!black, opacity=0.85] plot[smooth cycle] coordinates {(#1+0.15,#2-0.65) (#1+0.65,#2-0.35) (#1+0.62,#2+0.45) (#1+0.2,#2+0.2) (#1-0.1,#2-0.25)};}
+  % ---- column headers
+  \node[lab] at (0.9,0.9) {image given to the model};
+  \node[lab] at (6.1,0.9) {question (identical wording at test time)};
+  \node[lab] at (12.6,0.9) {target answer};
+  % ---- row 1 occluder
+  \mini{0.9}{-0.6}
+  \draw[red!70!black, dashed, line width=0.7pt] (0.15,-1.1) rectangle (1.5,0.05);
+  \node[io, minimum width=62mm, minimum height=10mm] (q1) at (6.1,-0.6) {Locate the occluding region in this image.\\If there is no occlusion, say so.};
+  \node[tgt, minimum width=58mm, minimum height=10mm] (a1) at (12.6,-0.6) {\texttt{<|box\_start|>(x$_1$,y$_1$),(x$_2$,y$_2$)<|box\_end|>}\\clean image: ``There is no occlusion in this image.''};
+  \node[task] at (-0.4,-1.55) {1. Occluder localisation (RQ1)};
+  % ---- row 2 visible
+  \mini{0.9}{-3.0}
+  \draw[green!50!black, line width=0.8pt] (0.2,-3.7) rectangle (0.85,-2.3);
+  \node[io, minimum width=62mm, minimum height=10mm] (q2) at (6.1,-3.0) {Locate the largest unoccluded region\\of the sign in this image.};
+  \node[tgt, minimum width=58mm, minimum height=10mm] (a2) at (12.6,-3.0) {\texttt{<|box\_start|>(x$_1$,y$_1$),(x$_2$,y$_2$)<|box\_end|>}\\clean image: the whole image, (0,0),(1000,1000)};
+  \node[task] at (-0.4,-3.95) {2. Visible-region localisation (RQ2)};
+  % ---- row 3 full classification
+  \mini{0.9}{-5.4}
+  \node[io, minimum width=62mm, minimum height=10mm] (q3) at (6.1,-5.4) {What type of road sign is shown?};
+  \node[tgt, minimum width=58mm, minimum height=10mm] (a3) at (12.6,-5.4) {one of \texttt{crosswalk}, \texttt{speedlimit}, \texttt{stop}, \texttt{trafficlight}};
+  \node[task] at (-0.4,-6.35) {3. Full-image classification};
+  % ---- row 4 crop classification
+  \draw[fill=gray!8, draw=black!60] (0.2,-8.1) rectangle (1.6,-7.2);
+  \fill[red!65!black] (0.7,-7.65) circle (0.3); \fill[white] (0.7,-7.65) circle (0.14);
+  \node[io, minimum width=62mm, minimum height=10mm] (q4) at (6.1,-7.8) {What type of road sign is shown?};
+  \node[tgt, minimum width=58mm, minimum height=10mm] (a4) at (12.6,-7.8) {one of \texttt{crosswalk}, \texttt{speedlimit}, \texttt{stop}, \texttt{trafficlight}};
+  \node[task] at (-0.4,-8.8) {4. Visible-crop classification (RQ3; input is the clean sign crop)};
+  \foreach \i in {1,2,3,4} {\draw[->] (q\i.east) -- (a\i.west);}
+  % ---- right-hand summary box
+  \node[draw=orange!80!black, fill=orange!8, rounded corners=3pt, align=left, inner sep=5pt, anchor=west, font=\fontsize{6.5}{8}\selectfont, minimum width=52mm] (sum) at (16.5,-4.2) {
+    \textbf{One joint LoRA adapter}\\[1mm]
+    995 training signs $\times$ 9 occlusion\\levels (clean + 10--80\%)\\[1mm]
+    8,955 + 8,955 + 8,955 + 7,960\\= 34,825 examples\\[1mm]
+    loss on the \textbf{answer tokens only};\\prompt tokens are masked\\[1mm]
+    3 epochs, AdamW, constant lr $10^{-4}$,\\batch 2 $\times$ 8 accumulation = 16};
+  \draw[orange!80!black, line width=0.9pt] (a1.east) -- (15.95,-0.6) -- (15.95,-7.8) -- (a4.east);
+  \foreach \y in {-3.0,-5.4} {\draw[orange!80!black, line width=0.9pt] (15.95,\y) -- (15.5,\y);}
+  \draw[->, orange!80!black, line width=0.9pt] (15.95,-4.2) -- (sum.west);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Joint multi-task training data. Each example is an image, a question and a target answer; the four tasks share one adapter. The two localisation tasks (rows 1--2) are answered with a box in Qwen2-VL's 0--1000 coordinate range, and the two classification tasks (rows 3--4) with a class name. The classification question is identical for the full image and the visible crop, so differences between the conditions at test time come from the image and not from the wording.}
+\label{fig:training_data}
+\end{figure*}

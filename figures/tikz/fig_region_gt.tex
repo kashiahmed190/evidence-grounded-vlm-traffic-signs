@@ -1,0 +1,43 @@
+% Needs: \usepackage{amsmath,tikz,adjustbox}  \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, line width=0.5pt,
+  lab/.style={font=\fontsize{6.5}{7.5}\selectfont, align=center, text=black!80},
+  ttl/.style={font=\scriptsize\bfseries, align=center}]
+  \newcommand{\scene}[2]{%
+    \draw[fill=gray!8, draw=black!60] (#1,#2) rectangle ++(3.2,3.2);
+    \fill[red!65!black] (#1+1.3,#2+1.9) circle (0.85); \fill[white] (#1+1.3,#2+1.9) circle (0.4);
+    \fill[green!40!black, opacity=0.85] plot[smooth cycle] coordinates {(#1+1.7,#2+0.2) (#1+3.0,#2+0.7) (#1+3.0,#2+2.6) (#1+2.0,#2+2.2) (#1+1.5,#2+1.0)};}
+  % (a) occluder
+  \scene{0}{0}
+  \draw[red!70!black, dashed, line width=0.8pt] (1.5,0.2) rectangle (3.0,2.6);
+  \node[ttl] at (1.6,4.0) {(a) Occluder box};
+  \node[lab] at (1.6,-0.6) {tightest box around the\\occluder mask (RQ1 target)};
+  % (b) visible region
+  \scene{4.6}{0}
+  \draw[green!50!black, line width=0.9pt] (4.8,0.2) rectangle (6.0,3.0);
+  \draw[blue!60!black, dotted, line width=0.9pt] (4.8,0.2) rectangle (6.1,2.2);
+  \node[ttl] at (6.2,4.0) {(b) Visible region};
+  \node[lab] at (6.2,-0.6) {largest clean rectangle (solid);\\other choices exist (dotted)};
+  % (c) prediction
+  \scene{9.2}{0}
+  \draw[green!50!black, line width=0.9pt] (9.4,0.2) rectangle (10.8,3.0);
+  \draw[orange!85!black, line width=0.9pt] (9.6,0.5) rectangle (11.3,3.0);
+  \fill[orange!50, opacity=0.25] (9.6,0.5) rectangle (10.8,3.0);
+  \node[ttl] at (10.8,4.0) {(c) Predicted box};
+  \node[lab] at (10.8,-0.6) {orange = prediction, green = target;\\shaded = overlap};
+  % (d) metrics
+  \node[draw=black!60, fill=gray!5, rounded corners=3pt, align=left, inner sep=6pt, anchor=west, font=\fontsize{7}{9.5}\selectfont] at (13.2,1.8) {
+    \textbf{Metrics}\\[1mm]
+    IoU $=\dfrac{|P\cap G|}{|P\cup G|}$, \quad acc@$\tau$: IoU $\ge\tau$\\[2mm]
+    purity $=\dfrac{|P\setminus \text{occluder}|}{|P|}$\\[1mm]
+    \textit{share of the predicted box that is clean sign pixels}\\[1mm]
+    no-box rate: no parsable box in the output};
+  \node[ttl] at (15.6,4.0) {(d) Scoring};
+  \draw[->] (3.4,1.6) -- (4.5,1.6); \draw[->] (8.0,1.6) -- (9.1,1.6);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Region ground truth and scoring. (a) The occluder target is the bounding box of the foliage mask. (b) The visible-region target is the largest axis-aligned rectangle containing no occluder pixels; it is not unique (a dotted alternative of similar size), which is why IoU alone can understate a correct answer and purity is reported beside it. (c) A predicted box is scored against the target by IoU and acc@0.5/0.75, and by purity, which measures how much of the box is usable sign evidence. A response with no parsable box counts as a miss and is reported as the no-box rate.}
+\label{fig:region_gt}
+\end{figure*}

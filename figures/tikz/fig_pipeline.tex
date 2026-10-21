@@ -1,0 +1,32 @@
+% Pipeline overview. Needs in the preamble: \usepackage{tikz}  \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+% Use as:  \input{fig_pipeline}   (it defines the whole figure* environment)
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, >=Stealth, node distance=7mm and 8mm,
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=3pt, line width=0.5pt},
+  model/.style={box, fill=blue!8, minimum width=36mm},
+  io/.style={box, fill=gray!10},
+  cond/.style={box, fill=orange!10, font=\scriptsize, minimum width=20mm},
+  lab/.style={font=\scriptsize\itshape, text=black!70}]
+  \node[io] (img) {Test image\\(clean or 10--80\% occluded)};
+  \node[model, right=of img] (s1) {\textbf{Stage 1}\\Qwen2-VL-2B + one LoRA adapter\\``Locate the largest unoccluded region''};
+  \node[io, right=of s1] (box) {Predicted box\\$(x_1,y_1),(x_2,y_2)$};
+  \node[box, right=of box] (crop) {Crop\\to box};
+  \node[model, right=of crop] (s2) {\textbf{Stage 2}\\same adapter\\``What type of road sign is shown?''};
+  \node[io, right=of s2] (cls) {Class:\\crosswalk / speed limit\\/ stop / traffic light};
+  \draw[->] (img) -- (s1); \draw[->] (s1) -- (box); \draw[->] (box) -- (crop); \draw[->] (crop) -- (s2); \draw[->] (s2) -- (cls);
+  \draw[->, dashed] (img.south) -- ++(0,-5mm) -| node[lab, pos=0.25, below] {full-image condition (no Stage 1)} (s2.south);
+  \node[lab, above=1mm of s1, xshift=22mm] {one adapter, four tasks: occluder box, visible box, full-image class, crop class};
+  % evaluation conditions
+  \node[cond, below=16mm of crop, xshift=-62mm] (c1) {Full image};
+  \node[cond, right=3mm of c1] (c2) {Ground-truth crop\\(RQ3)};
+  \node[cond, right=3mm of c2] (c3) {Predicted crop\\(RQ4)};
+  \node[cond, right=3mm of c3] (c4) {Occluder\\masked out};
+  \node[cond, right=3mm of c4] (c5) {Foliage only\\(control)};
+  \node[cond, right=3mm of c5] (c6) {Blank image\\(control)};
+  \node[lab, above=1.5mm of c3, xshift=14mm] {Evidence given to the Stage-2 classifier (same question for every condition)};
+\end{tikzpicture}
+\caption{Evaluation pipeline. A single LoRA adapter on Qwen2-VL-2B is trained on four tasks. At test time the model first locates the largest unoccluded region, the image is cropped to the predicted box, and the same model classifies the crop. The classification question is identical for all conditions, so differences in accuracy come from the evidence in the image.}
+\label{fig:pipeline}
+\end{figure*}

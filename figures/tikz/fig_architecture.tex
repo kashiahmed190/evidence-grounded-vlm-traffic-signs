@@ -1,0 +1,81 @@
+% Needs: \usepackage{amsmath,tikz,adjustbox}  \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\begin{figure*}[t]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, line width=0.5pt,
+  frozen/.style={draw=black!60, fill=blue!7, rounded corners=2pt, align=center, minimum height=11mm, inner sep=2pt},
+  io/.style={draw=black!60, fill=gray!10, rounded corners=2pt, align=center, inner sep=2pt},
+  lora/.style={draw=orange!80!black, fill=orange!22, rounded corners=1.5pt, align=center, font=\fontsize{6}{7}\selectfont, inner sep=1pt, minimum width=7mm, minimum height=4.2mm},
+  vtok/.style={draw=black!50, fill=blue!30, minimum size=2.4mm, inner sep=0, line width=0.3pt},
+  ttok/.style={draw=black!50, fill=orange!35, minimum size=2.4mm, inner sep=0, line width=0.3pt},
+  lab/.style={font=\fontsize{6}{7}\selectfont\itshape, text=black!70, align=center}]
+
+  % ---------- image branch ----------
+  \node[io, minimum width=14mm, minimum height=14mm] (img) at (0.8,0) {};
+  \fill[red!65!black] (0.8,0.12) circle (3.2mm); \fill[white] (0.8,0.12) circle (1.5mm);
+  \fill[green!40!black, opacity=0.85] (0.85,-0.55) ellipse (4.8mm and 1.9mm);
+  \node[lab] at (0.8,-1.05) {input image};
+  \node[frozen, minimum width=23mm] (vit) at (3.7,0) {Vision encoder\\ViT (frozen)};
+  \node[lab] at (3.7,-0.95) {14$\times$14 patches,\\dynamic resolution};
+  \node[frozen, minimum width=20mm] (mrg) at (6.5,0) {Patch merger\\MLP, 2$\times$2$\to$1\\(frozen)};
+  \draw[->] (img) -- (vit); \draw[->] (vit) -- (mrg);
+  \foreach \i in {0,...,5} \node[vtok] (v\i) at (8.2+\i*0.3,0) {};
+  \draw[->] (mrg) -- (v0.west);
+  \node[lab] at (8.95,0.45) {visual tokens};
+
+  % ---------- text branch ----------
+  \node[io, minimum width=46mm, minimum height=10mm] (prm) at (2.6,-2.3) {Prompt: ``Locate the largest unoccluded\\region of the sign in this image.''};
+  \node[frozen, minimum width=20mm, minimum height=10mm] (emb) at (6.5,-2.3) {Tokeniser +\\embedding};
+  \draw[->] (prm) -- (emb);
+  \foreach \i in {0,...,3} \node[ttok] (t\i) at (8.2+\i*0.3,-2.3) {};
+  \draw[->] (emb) -- (t0.west);
+  \node[lab] at (8.65,-2.75) {text tokens};
+
+  % ---------- concatenation ----------
+  \coordinate (cat) at (10.45,-1.15);
+  \draw (v5.east) -| (cat); \draw (t3.east) -| (cat);
+  \draw[->] (cat) -- (10.9,-1.15);
+  \node[lab] at (10.45,-0.55) {concat.};
+
+  % ---------- decoder ----------
+  \node[draw=black!60, fill=blue!3, rounded corners=3pt, minimum width=42mm, minimum height=52mm, anchor=north west] (dec) at (10.9,1.3) {};
+  \node[font=\scriptsize\bfseries] at (13.0,1.14) {Language-model decoder};
+  \node[lab] at (13.0,0.87) {Qwen2-1.5B, $N$ layers (frozen)};
+  \node[frozen, minimum width=36mm, minimum height=13.5mm] (att) at (13.0,-0.12) {};
+  \node[lab] at (13.0,0.38) {self-attention projections};
+  \foreach \n/\x in {q/-1.35,k/-0.45,v/0.45,o/1.35} \node[lora] at (13.0+\x,-0.3) {\n};
+  \node[frozen, minimum width=36mm, minimum height=14mm] (mlp) at (13.0,-1.8) {};
+  \node[lab] at (13.0,-1.3) {feed-forward projections};
+  \foreach \n/\x in {gate/-1.2,up/0,down/1.2} \node[lora, minimum width=9mm] at (13.0+\x,-2.05) {\n};
+  \draw[->] (13.0,-0.78) -- (13.0,-1.08);
+  \node[lab] at (13.0,-2.85) {$\times N$ layers};
+  \node[lora, minimum width=5mm, anchor=west] (lg1) at (11.1,-3.5) {};
+  \node[lab, anchor=west] at (11.65,-3.5) {trained LoRA};
+  \node[frozen, minimum height=4.2mm, minimum width=5mm, anchor=west] (lg2) at (13.35,-3.5) {};
+  \node[lab, anchor=west] at (13.9,-3.5) {frozen};
+
+  % ---------- outputs ----------
+  \node[io, anchor=west, minimum width=27mm, font=\fontsize{6}{7}\selectfont] (out) at (15.55,0.0) {\textbf{Localisation prompts}\\\texttt{<|box\_start|>}\\\texttt{(x$_1$,y$_1$),(x$_2$,y$_2$)}\\\texttt{<|box\_end|>}\\box in 0--1000 units};
+  \node[io, anchor=west, minimum width=27mm, font=\fontsize{6}{7}\selectfont] (out2) at (15.55,-2.3) {\textbf{Classification prompts}\\\texttt{crosswalk}, \texttt{speedlimit},\\\texttt{stop}, \texttt{trafficlight}};
+  \draw[->] (15.1,0.0) -- (out.west); \draw[->] (15.1,-2.3) -- (out2.west);
+  \node[lab] at (17.0,-3.15) {greedy decoding,\\one answer per prompt};
+
+  % ---------- LoRA inset ----------
+  \node[draw=orange!80!black, dashed, rounded corners=3pt, minimum width=101mm, minimum height=29mm, anchor=north west, fill=orange!4] (box) at (0.1,-4.0) {};
+  \node[font=\scriptsize\bfseries, anchor=north west] at (0.3,-4.1) {LoRA update of one projection};
+  \node[lab, anchor=north east] at (10.1,-4.12) {$r=16$, $\alpha=32$, dropout 0.05};
+  \node[io, minimum width=8mm, minimum height=6mm] (x) at (1.1,-5.8) {$x$};
+  \node[frozen, minimum height=7mm, minimum width=22mm] (W) at (4.0,-5.2) {$W$ (frozen), $d\times d$};
+  \node[lora, minimum height=7mm, minimum width=13mm, font=\scriptsize] (A) at (3.2,-6.5) {$A$, $r\times d$};
+  \node[lora, minimum height=7mm, minimum width=13mm, font=\scriptsize] (Bm) at (5.4,-6.5) {$B$, $d\times r$};
+  \node[circle, draw, inner sep=0.6pt] (plus) at (7.3,-5.85) {$+$};
+  \node[io, minimum width=8mm, minimum height=6mm] (h) at (8.5,-5.85) {$h$};
+  \draw[->] (x.east) |- (W.west); \draw[->] (x.east) |- (A.west); \draw[->] (A) -- (Bm);
+  \draw[->] (W.east) -| (plus.north); \draw[->] (Bm.east) -| (plus.south); \draw[->] (plus) -- (h);
+  \node[font=\scriptsize] at (8.6,-4.75) {$h = Wx + \frac{\alpha}{r}\,BAx$};
+  \node[lab] at (5.1,-7.35) {only $A$ and $B$ are trained; they are added to the $q,k,v,o$ and MLP gate, up and down projections of every layer};
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Model and fine-tuning setup. The frozen vision encoder and patch merger turn the image into visual tokens, which are concatenated with the tokenised prompt and processed by the language-model decoder. Low-rank adapters (orange) are attached to the attention and MLP projections of every decoder layer, and only these are trained (inset: $h = Wx + \tfrac{\alpha}{r}BAx$). The same adapter produces a box for the two localisation prompts and a class name for the two classification prompts.}
+\label{fig:architecture}
+\end{figure*}

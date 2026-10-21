@@ -1,0 +1,9 @@
+torch
+transformers
+peft
+accelerate
+safetensors
+pillow
+numpy
+matplotlib
+tqdm
